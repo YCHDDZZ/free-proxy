@@ -27,14 +27,24 @@
     } finally { clearTimeout(t); }
   }
 
+  async function resolveSha() {
+    // 依次尝试：GitHub API（最新 main 提交）、同源 version.json、jsDelivr @main version.json
+    try {
+      const r = await fetchWithTimeout("https://api.github.com/repos/YCHDDZZ/free-proxy/commits/main", 5000);
+      if (r.ok) { const j = await r.json(); if (j.sha) return j.sha; }
+    } catch (e) { /* ignore */ }
+    for (const u of ["version.json", "https://fastly.jsdelivr.net/gh/YCHDDZZ/free-proxy@main/version.json"]) {
+      try {
+        const r = await fetchWithTimeout(u, 5000);
+        if (r.ok) { const j = await r.json(); if (j.sha) return j.sha; }
+      } catch (e) { /* ignore */ }
+    }
+    return "";
+  }
+
   async function fetchBundleEnc() {
     // 首选 jsDelivr 上的 GitHub 仓库镜像（国内通常最快），失败依次回退到 GitHub Pages 主站、raw.githubusercontent。
-    // 具体 URL 用 version.json 里的当前 commit sha 固定版本，避免 jsDelivr 缓存旧密文。
-    let sha = "";
-    try {
-      const vr = await fetchWithTimeout("https://fastly.jsdelivr.net/gh/YCHDDZZ/free-proxy@main/version.json", 4000);
-      if (vr.ok) sha = (await vr.json()).sha || "";
-    } catch (e) { /* ignore */ }
+    const sha = await resolveSha();
     const urls = [];
     if (sha) urls.push(`https://fastly.jsdelivr.net/gh/YCHDDZZ/free-proxy@${sha}/bundle.enc`);
     urls.push("data/bundle.enc");
