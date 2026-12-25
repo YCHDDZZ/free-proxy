@@ -8,6 +8,7 @@
   const dec = new TextDecoder();
   const $ = (id) => document.getElementById(id);
   const state = { bundle: null, adminPass: null, apiBase: null };
+  const CATS = ["tunnel", "ipv6", "free_clash", "free_v2ray"];
 
   function b64uToBuf(s) {
     s = s.replace(/-/g, "+").replace(/_/g, "/");
@@ -104,42 +105,27 @@
       const fb = document.getElementById("free-crawled-at");
       if (fb) fb.textContent = state.bundle.free_crawled_at || "-";
     }
-    if (key === "free") {
-      const fb = document.getElementById("free-crawled-at");
-      if (fb) fb.textContent = state.bundle.free_crawled_at || "-";
-    }
-    // 注意："free" 分类没有 c-free 卡片容器（它用 free-list），这里必须判空，否则后面的列表不会渲染
-    const box = $("c-" + key);
-    if (box) box.innerHTML = "";
-    if (box && (cat.clash_yaml !== undefined || cat.v2ray_txt !== undefined)) {
-      const cards = [
-        { title: "Clash / mihomo 配置", desc: "导入 Clash Verge / Clash Meta / Mihomo", data: cat.clash_yaml, mime: "text/yaml;charset=utf-8", name: "clash-" + key + ".yaml" },
-        { title: "v2rayN 节点连接", desc: "明文链接，可复制或导入 v2rayN", data: cat.v2ray_txt, mime: "text/plain;charset=utf-8", name: "v2rayn-" + key + ".txt" },
-      ];
-      for (const c of cards) {
-        const div = document.createElement("div"); div.className = "card";
-        div.innerHTML = `<h3>${c.title}</h3><p>${c.desc}</p>`;
-        const btn = document.createElement("button"); btn.className = "dl"; btn.type = "button"; btn.textContent = "下载 " + c.name;
-        btn.disabled = !c.data || !c.data.trim() || c.data.trim().startsWith("#");
-        btn.onclick = () => saveBlob(c.name, c.data, c.mime);
-        div.appendChild(btn); box.appendChild(div);
-      }
-    }
-    if (key === "free") {
-      const fl = $("free-list");
+    // 通用文件列表分类（free_clash / free_v2ray）：各用独立的 <key>-list / <key>-meta 容器
+    if (cat.files !== undefined) {
+      const fl = $(key + "-list"), metaEl = $(key + "-meta");
       if (!fl) return;
       fl.innerHTML = "";
-      for (const f of (cat.files || [])) {
+      const files = cat.files || [];
+      if (!files.length) {
+        const li = document.createElement("li"); li.className = "muted"; li.textContent = "暂无文件，请稍后再来或刷新页面。";
+        fl.appendChild(li);
+      }
+      for (const f of files) {
         const li = document.createElement("li");
         const left = document.createElement("div");
-        // 直接指向站点上的明文文件（free/<name>），右键可另存；点击也走下载
+        // 直接指向站点上的明文文件（free/<name>），点击或右键另存都可
         const nm = document.createElement("a"); nm.href = f.url || ("free/" + f.name); nm.textContent = f.name; nm.setAttribute("download", f.name);
         const meta = document.createElement("span"); meta.className = "muted"; meta.textContent = " " + fmtBytes(f.size);
         left.appendChild(nm); left.appendChild(meta);
         const right = document.createElement("span"); right.className = "muted"; right.textContent = "下载";
         li.appendChild(left); li.appendChild(right); fl.appendChild(li);
       }
-      $("free-meta").textContent = `第三方免费节点 · 更新时间：${state.bundle.free_crawled_at || "尚未更新"} · 失效后请回来重新下载`;
+      if (metaEl) metaEl.textContent = `第三方免费节点 · 更新时间：${state.bundle.free_crawled_at || "尚未更新"} · 失效后请回来重新下载`;
     }
   }
 
@@ -153,7 +139,7 @@
     $("updated-at").textContent = "生成于 " + (bundle.generated_at || "");
     const notice = document.getElementById("site-notice");
     if (notice) notice.textContent = bundle.notice || "";
-    for (const k of ["tunnel", "ipv6", "free"]) renderCategory(k, bundle.categories[k]);
+    for (const k of CATS) if (bundle.categories && bundle.categories[k]) renderCategory(k, bundle.categories[k]);
   }
 
   // 普通端 / 管理端：同一个页面内切换显示，不换页面、不显示任何隧道地址
@@ -177,7 +163,7 @@
   document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => {
     document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
     t.classList.add("active");
-    for (const k of ["tunnel", "ipv6", "free"]) $("cat-" + k).classList.toggle("hidden", k !== t.dataset.cat);
+    for (const k of CATS) $("cat-" + k).classList.toggle("hidden", k !== t.dataset.cat);
   }));
 
   // login

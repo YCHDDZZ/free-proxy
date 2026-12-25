@@ -6,7 +6,7 @@
 <title>千早爱音的代理站</title>
 <meta name="theme-color" content="#f7a8c4">
 <link rel="icon" type="image/png" href="favicon.png">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 <script>
 // 密码解密必须使用 WebCrypto，而 WebCrypto 只在 HTTPS 安全上下文可用；用 http:// 打开时强制升级到 https://
 if (location.protocol === "http:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
@@ -48,7 +48,8 @@ if (location.protocol === "http:" && location.hostname !== "localhost" && locati
       <nav class="tabs" id="tabs">
         <button class="tab active" data-cat="tunnel" type="button">自建英国 · 临时隧道</button>
         <button class="tab" data-cat="ipv6" type="button">自建英国 · 稳定 IPv6</button>
-        <button class="tab" data-cat="free" type="button">全球免费节点</button>
+        <button class="tab" data-cat="free_clash" type="button">免费节点 · Clash</button>
+        <button class="tab" data-cat="free_v2ray" type="button">免费节点 · v2rayN</button>
       </nav>
 
       <div class="notice" id="site-notice"></div>
@@ -69,12 +70,19 @@ if (location.protocol === "http:" && location.hostname !== "localhost" && locati
         </div>
         <div class="cards" id="c-ipv6"></div>
       </section>
-      <section id="cat-free" class="panel hidden">
-        <h2 id="t-free"></h2><p id="n-free" class="note"></p>
+      <section id="cat-free_clash" class="panel hidden">
+        <h2 id="t-free_clash"></h2><p id="n-free_clash" class="note"></p>
         <div class="tips">
           <div class="tip warn"><b>不稳定、易失效</b>第三方免费节点不是本站维护，不稳定、容易失效，需要重新获取。失效后请回到本页，重新下载最新的配置文件。</div>
         </div>
-        <div id="free-meta" class="muted"></div><ul id="free-list" class="files"></ul>
+        <div id="free_clash-meta" class="muted"></div><ul id="free_clash-list" class="files"></ul>
+      </section>
+      <section id="cat-free_v2ray" class="panel hidden">
+        <h2 id="t-free_v2ray"></h2><p id="n-free_v2ray" class="note"></p>
+        <div class="tips">
+          <div class="tip warn"><b>不稳定、易失效</b>第三方免费节点不是本站维护，不稳定、容易失效，需要重新获取。失效后请回到本页，重新下载最新的配置文件。</div>
+        </div>
+        <div id="free_v2ray-meta" class="muted"></div><ul id="free_v2ray-list" class="files"></ul>
       </section>
     </div>
 
