@@ -19,16 +19,35 @@
   }
   const fmtBytes = (n) => n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(1) + " KB" : (n / 1048576).toFixed(2) + " MB";
 
-  async function fetchBundleEnc() {
-    // 主站相对路径；加 cache:no-store，失败时回退到 raw.githubusercontent（同仓库公开密文）
-    const urls = ["data/bundle.enc"];
+  async function fetchWithTimeout(url, ms) {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), ms);
     try {
-      const r0 = await fetch(urls[0], { cache: "no-store" });
-      if (r0.ok) return await r0.json();
-    } catch (e) { /* fall through */ }
-    const r1 = await fetch("https://raw.githubusercontent.com/YCHDDZZ/free-proxy/main/data/bundle.enc", { cache: "no-store" });
-    if (!r1.ok) throw new Error("NETWORK");
-    return await r1.json();
+      return await fetch(url, { cache: "no-store", signal: ctrl.signal });
+    } finally { clearTimeout(t); }
+  }
+
+  async function fetchBundleEnc() {
+    // 首选 jsDelivr 上的 GitHub 仓库镜像（国内通常最快），失败依次回退到 GitHub Pages 主站、raw.githubusercontent。
+    // 具体 URL 用 version.json 里的当前 commit sha 固定版本，避免 jsDelivr 缓存旧密文。
+    let sha = "";
+    try {
+      const vr = await fetchWithTimeout("https://fastly.jsdelivr.net/gh/YCHDDZZ/free-proxy@main/version.json", 4000);
+      if (vr.ok) sha = (await vr.json()).sha || "";
+    } catch (e) { /* ignore */ }
+    const urls = [];
+    if (sha) urls.push(`https://fastly.jsdelivr.net/gh/YCHDDZZ/free-proxy@${sha}/bundle.enc`);
+    urls.push("data/bundle.enc");
+    urls.push("https://raw.githubusercontent.com/YCHDDZZ/free-proxy/main/data/bundle.enc");
+    let lastErr = null;
+    for (const url of urls) {
+      try {
+        const r = await fetchWithTimeout(url, 15000);
+        if (r.ok) return await r.json();
+        lastErr = new Error("HTTP " + r.status);
+      } catch (e) { lastErr = e; }
+    }
+    throw new Error("NETWORK");
   }
 
   async function decryptBundle(pw) {

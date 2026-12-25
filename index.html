@@ -3,28 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Free Proxy · 自建节点与全球免费节点</title>
-<link rel="stylesheet" href="style.css">
+<title>千早爱音的代理站</title>
+<meta name="theme-color" content="#f7a8c4">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <!-- 登录层 -->
 <section id="gate" class="gate">
   <div class="gate-card">
-    <div class="logo">FP</div>
-    <h1>Free Proxy</h1>
+    <img class="logo-img big" src="logo.jpg" alt="千早爱音的代理站 logo">
+    <h1>千早爱音的代理站</h1>
     <p class="sub">输入访问密码，查看自建英国节点与全球免费节点</p>
     <form id="login-form" autocomplete="off">
       <input id="password" type="password" placeholder="访问密码" autocomplete="current-password" required>
       <button type="submit" id="btn-login">进入</button>
     </form>
     <p id="login-msg" class="msg"></p>
+    <p class="footnote">仅供学习与个人测试使用</p>
   </div>
 </section>
 
 <!-- 主界面 -->
 <section id="app" class="app hidden">
   <header class="topbar">
-    <div class="brand"><span class="logo small">FP</span><span>Free Proxy</span></div>
+    <div class="brand"><img class="logo-img small" src="logo.jpg" alt=""><span>千早爱音的代理站</span></div>
     <div class="top-actions">
       <span id="updated-at" class="muted"></span>
       <button id="btn-admin-open" class="ghost" type="button">切换到管理端</button>
@@ -43,6 +46,7 @@
     <section id="cat-ipv6" class="panel hidden"><h2 id="t-ipv6"></h2><p id="n-ipv6" class="note"></p><div class="cards" id="c-ipv6"></div></section>
     <section id="cat-free" class="panel hidden"><h2 id="t-free"></h2><p id="n-free" class="note"></p><div id="free-meta" class="muted"></div><ul id="free-list" class="files"></ul></section>
   </main>
+  <footer class="foot">千早爱音的代理站 · 简约樱粉</footer>
 </section>
 
 <!-- 管理员密码弹窗 -->
@@ -61,7 +65,7 @@
 <!-- 管理端 -->
 <section id="admin" class="app hidden">
   <header class="topbar">
-    <div class="brand"><span class="logo small">FP</span><span>管理端</span></div>
+    <div class="brand"><img class="logo-img small" src="logo.jpg" alt=""><span>管理端</span></div>
     <div class="top-actions"><button id="btn-admin-back" class="ghost" type="button">返回主页面</button></div>
   </header>
   <main class="wrap admin-wrap">
@@ -93,8 +97,9 @@
       <div><span class="muted">免费节点爬取时间</span><span id="a-crawl">-</span></div>
     </div>
   </main>
+  <footer class="foot">千早爱音的代理站 · 管理端</footer>
 </section>
 
-<script src="app.js"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
