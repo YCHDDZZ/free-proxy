@@ -137,7 +137,7 @@
         const p = document.createElement("p");
         p.textContent = (isClash ? "Clash / mihomo 配置" : "v2rayN 节点订阅") + " · " + fmtBytes(f.size);
         const btn = document.createElement("button"); btn.className = "dl"; btn.type = "button";
-        btn.textContent = "下载 " + f.name;
+        btn.textContent = f.size === 0 ? "空文件（0 B）" : ("下载 " + f.name);
         btn.disabled = !f.data;
         btn.onclick = () => {
           try {
