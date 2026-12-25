@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Proxy · 自建节点与全球免费节点</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- 登录层 -->
+<section id="gate" class="gate">
+  <div class="gate-card">
+    <div class="logo">FP</div>
+    <h1>Free Proxy</h1>
+    <p class="sub">输入访问密码，查看自建英国节点与全球免费节点</p>
+    <form id="login-form" autocomplete="off">
+      <input id="password" type="password" placeholder="访问密码" autocomplete="current-password" required>
+      <button type="submit" id="btn-login">进入</button>
+    </form>
+    <p id="login-msg" class="msg"></p>
+  </div>
+</section>
+
+<!-- 主界面 -->
+<section id="app" class="app hidden">
+  <header class="topbar">
+    <div class="brand"><span class="logo small">FP</span><span>Free Proxy</span></div>
+    <div class="top-actions">
+      <span id="updated-at" class="muted"></span>
+      <button id="btn-admin-open" class="ghost" type="button">切换到管理端</button>
+      <button id="btn-logout" class="ghost" type="button">退出</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-cat="tunnel" type="button">自建英国 · 临时隧道</button>
+      <button class="tab" data-cat="ipv6" type="button">自建英国 · 稳定 IPv6</button>
+      <button class="tab" data-cat="free" type="button">全球免费节点</button>
+    </nav>
+
+    <section id="cat-tunnel" class="panel"><h2 id="t-tunnel"></h2><p id="n-tunnel" class="note"></p><div class="cards" id="c-tunnel"></div></section>
+    <section id="cat-ipv6" class="panel hidden"><h2 id="t-ipv6"></h2><p id="n-ipv6" class="note"></p><div class="cards" id="c-ipv6"></div></section>
+    <section id="cat-free" class="panel hidden"><h2 id="t-free"></h2><p id="n-free" class="note"></p><div id="free-meta" class="muted"></div><ul id="free-list" class="files"></ul></section>
+  </main>
+</section>
+
+<!-- 管理员密码弹窗 -->
+<div id="admin-modal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <h3>管理员验证</h3>
+    <p class="sub">请输入管理员密码进入管理端</p>
+    <form id="admin-form" autocomplete="off">
+      <input id="admin-pass" type="password" placeholder="管理员密码" autocomplete="off" required>
+      <div class="row"><button type="submit" id="btn-admin-ok">验证</button><button type="button" id="btn-admin-cancel" class="ghost">取消</button></div>
+    </form>
+    <p id="admin-msg" class="msg"></p>
+  </div>
+</div>
+
+<!-- 管理端 -->
+<section id="admin" class="app hidden">
+  <header class="topbar">
+    <div class="brand"><span class="logo small">FP</span><span>管理端</span></div>
+    <div class="top-actions"><button id="btn-admin-back" class="ghost" type="button">返回主页面</button></div>
+  </header>
+  <main class="wrap admin-wrap">
+    <div class="admin-grid">
+      <div class="stat"><div class="k">核心状态</div><div id="a-core" class="v">-</div></div>
+      <div class="stat"><div class="k">隧道状态</div><div id="a-tunnel" class="v">-</div></div>
+      <div class="stat"><div class="k">当前封锁</div><div id="a-blocked" class="v">-</div></div>
+      <div class="stat"><div class="k">配额重置</div><div id="a-reset" class="v small-text">-</div></div>
+    </div>
+
+    <div class="quota-card">
+      <div class="row between"><strong>本月流量配额（双向合计）</strong><span id="a-quota-text" class="muted">-</span></div>
+      <div class="bar"><div id="a-quota-bar" class="bar-fill" style="width:0%"></div></div>
+      <div class="row between small-text muted"><span id="a-quota-period">-</span><span id="a-quota-pct">0%</span></div>
+    </div>
+
+    <div class="actions">
+      <button id="btn-refresh" class="primary" type="button">更新配置（重建隧道 + 重推配置）</button>
+      <button id="btn-block" class="danger" type="button">立即切断所有代理连接</button>
+      <button id="btn-resume" class="ghost" type="button">恢复服务</button>
+      <button id="btn-reload" class="ghost" type="button">刷新状态</button>
+    </div>
+    <p id="admin-action-msg" class="msg"></p>
+
+    <div class="meta-card">
+      <div><span class="muted">当前隧道</span><code id="a-url">-</code></div>
+      <div><span class="muted">隧道更新时间</span><span id="a-tupd">-</span></div>
+      <div><span class="muted">配置更新时间</span><span id="a-cupd">-</span></div>
+      <div><span class="muted">免费节点爬取时间</span><span id="a-crawl">-</span></div>
+    </div>
+  </main>
+</section>
+
+<script src="app.js"></script>
+</body>
+</html>

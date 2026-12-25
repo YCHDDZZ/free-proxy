@@ -1,0 +1,183 @@
+/* Free Proxy — front-end (no frameworks).
+   Logic: password -> PBKDF2 -> AES-GCM decrypt bundle.enc -> render 3 categories.
+   Admin: password -> server-side scrypt verify via /api/admin/* on current tunnel URL. */
+(() => {
+  "use strict";
+  const AAD = "pubproxy-bundle-v1";
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+  const $ = (id) => document.getElementById(id);
+  const state = { bundle: null, adminPass: null, apiBase: null };
+
+  function b64uToBuf(s) {
+    s = s.replace(/-/g, "+").replace(/_/g, "/");
+    while (s.length % 4) s += "=";
+    const bin = atob(s);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  const fmtBytes = (n) => n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(1) + " KB" : (n / 1048576).toFixed(2) + " MB";
+
+  async function decryptBundle(pw) {
+    const res = await fetch("data/bundle.enc", { cache: "no-store" });
+    if (!res.ok) throw new Error("无法获取配置密文");
+    const e = await res.json();
+    const salt = b64uToBuf(e.salt), nonce = b64uToBuf(e.nonce), ct = b64uToBuf(e.ct);
+    const baseKey = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey(
+      { name: "PBKDF2", salt, iterations: e.iters, hash: "SHA-256" }, baseKey,
+      { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: nonce, additionalData: enc.encode(AAD) }, key, ct);
+    return JSON.parse(dec.decode(pt));
+  }
+
+  function saveBlob(name, text, mime) {
+    const blob = new Blob([text], { type: mime || "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 500);
+  }
+  function saveB64(name, b64, mime) {
+    const bin = atob(b64), buf = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([buf], { type: mime || "application/octet-stream" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 500);
+  }
+
+  function renderCategory(key, cat) {
+    $("t-" + key).textContent = cat.title;
+    $("n-" + key).textContent = cat.note;
+    const box = $("c-" + key);
+    box.innerHTML = "";
+    if (cat.clash_yaml !== undefined || cat.v2ray_txt !== undefined) {
+      const cards = [
+        { title: "Clash / mihomo 配置", desc: "导入 Clash Verge / Clash Meta / Mihomo", ext: "yaml", data: cat.clash_yaml, mime: "text/yaml;charset=utf-8", name: "clash-" + key + ".yaml" },
+        { title: "v2rayN 节点连接", desc: "明文链接，可复制或导入 v2rayN", ext: "txt", data: cat.v2ray_txt, mime: "text/plain;charset=utf-8", name: "v2rayn-" + key + ".txt" },
+      ];
+      for (const c of cards) {
+        const div = document.createElement("div"); div.className = "card";
+        div.innerHTML = `<h3>${c.title}</h3><p>${c.desc}</p>`;
+        const btn = document.createElement("button"); btn.className = "dl"; btn.type = "button"; btn.textContent = "下载 " + c.name;
+        btn.disabled = !c.data || !c.data.trim() || c.data.trim().startsWith("#");
+        btn.onclick = () => saveBlob(c.name, c.data, c.mime);
+        div.appendChild(btn); box.appendChild(div);
+      }
+    }
+    if (key === "free") {
+      const fl = $("free-list"); fl.innerHTML = "";
+      for (const f of (cat.files || [])) {
+        const li = document.createElement("li");
+        const left = document.createElement("div");
+        const nm = document.createElement("a"); nm.href = "javascript:void(0)"; nm.textContent = f.name;
+        nm.onclick = () => saveB64(f.name, f.data, f.name.endsWith(".yaml") ? "text/yaml;charset=utf-8" : "application/octet-stream");
+        const meta = document.createElement("span"); meta.className = "muted"; meta.textContent = " " + fmtBytes(f.size);
+        left.appendChild(nm); left.appendChild(meta);
+        const right = document.createElement("span"); right.className = "muted"; right.textContent = "下载";
+        li.appendChild(left); li.appendChild(right); fl.appendChild(li);
+      }
+      $("free-meta").textContent = `来源：${cat.source || ""} · 最近抓取：${state.bundle.free_crawled_at || "尚未抓取"}`;
+    }
+  }
+
+  function showMain(bundle) {
+    state.bundle = bundle;
+    $("gate").classList.add("hidden");
+    $("app").classList.remove("hidden");
+    $("admin").classList.add("hidden");
+    $("updated-at").textContent = "生成于 " + (bundle.generated_at || "");
+    for (const k of ["tunnel", "ipv6", "free"]) renderCategory(k, bundle.categories[k]);
+  }
+
+  // tabs
+  document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
+    t.classList.add("active");
+    for (const k of ["tunnel", "ipv6", "free"]) $("cat-" + k).classList.toggle("hidden", k !== t.dataset.cat);
+  }));
+
+  // login
+  $("login-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const pw = $("password").value;
+    const msg = $("login-msg"), btn = $("btn-login");
+    msg.textContent = ""; btn.disabled = true; btn.textContent = "验证中…";
+    try {
+      const bundle = await decryptBundle(pw);
+      showMain(bundle);
+    } catch (e) {
+      msg.textContent = "密码错误";
+      $("password").value = "";
+    } finally { btn.disabled = false; btn.textContent = "进入"; }
+  });
+  $("btn-logout").onclick = () => { state.bundle = null; state.adminPass = null; $("app").classList.add("hidden"); $("gate").classList.remove("hidden"); $("password").value = ""; };
+
+  // ---------- admin ----------
+  $("btn-admin-open").onclick = () => { $("admin-modal").classList.remove("hidden"); $("admin-pass").focus(); };
+  $("btn-admin-cancel").onclick = () => { $("admin-modal").classList.add("hidden"); $("admin-msg").textContent = ""; $("admin-pass").value = ""; };
+  $("admin-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const pw = $("admin-pass").value, msg = $("admin-msg");
+    msg.textContent = "验证中…";
+    try {
+      state.apiBase = state.bundle.tunnel_url;
+      if (!state.apiBase) throw new Error("当前配置无隧道地址");
+      const r = await fetch(state.apiBase + "/api/status", { cache: "no-store" });
+      if (!r.ok) throw new Error("隧道接口不可达");
+      // verify admin password via a harmless status-less POST? use /api/admin/refresh only after confirm -> use header on /api/admin/refresh would trigger. Instead backend has no verify endpoint; use /api/admin/status? Add: we validate by calling refresh later. For login, verify by attempting a POST to /api/admin/block with wrong action? No.
+      // We add a dedicated /api/admin/ping on the backend.
+      const v = await fetch(state.apiBase + "/api/admin/ping", { method: "POST", headers: { "X-Admin-Pass": pw } });
+      if (v.status === 401) throw new Error("管理员密码错误");
+      if (!v.ok) throw new Error("服务返回 " + v.status);
+      state.adminPass = pw;
+      $("admin-modal").classList.add("hidden");
+      $("app").classList.add("hidden");
+      $("admin").classList.remove("hidden");
+      msg.textContent = ""; $("admin-pass").value = "";
+      refreshStatus();
+    } catch (e) {
+      msg.textContent = e.message || "验证失败";
+    }
+  });
+  $("btn-admin-back").onclick = () => { $("admin").classList.add("hidden"); $("app").classList.remove("hidden"); };
+
+  async function adminPost(action) {
+    const msg = $("admin-action-msg");
+    try {
+      const r = await fetch(state.apiBase + "/api/admin/" + action, { method: "POST", headers: { "X-Admin-Pass": state.adminPass } });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 401) { msg.textContent = "管理员密码已失效，请重新验证"; return; }
+      msg.textContent = j.ok ? "已执行：" + action : ("失败：" + (j.error || r.status));
+      refreshStatus();
+    } catch (e) { msg.textContent = "请求失败：隧道可能已失效，请刷新页面等待自动重建"; }
+  }
+  $("btn-block").onclick = () => { if (confirm("确定立即切断所有代理连接？")) adminPost("block"); };
+  $("btn-resume").onclick = () => adminPost("resume");
+  $("btn-refresh").onclick = () => { $("admin-action-msg").textContent = "已提交，正在重建隧道并更新配置，约 20–60 秒后刷新页面…"; adminPost("refresh"); };
+  $("btn-reload").onclick = () => refreshStatus();
+
+  async function refreshStatus() {
+    try {
+      const r = await fetch(state.apiBase + "/api/status", { cache: "no-store" });
+      const s = await r.json();
+      $("a-core").textContent = s.core_active === "active" ? "运行中" : s.core_active;
+      $("a-tunnel").textContent = s.tunnel_active === "active" ? "运行中" : s.tunnel_active;
+      $("a-blocked").textContent = s.blocked ? ("已切断" + (s.blocked_reason ? "（" + s.blocked_reason + "）" : "")) : "正常";
+      $("a-reset").textContent = s.quota.reset_at || "-";
+      const q = s.quota;
+      $("a-quota-text").textContent = `${q.used_gb} GB / ${q.limit_gb} GB`;
+      $("a-quota-pct").textContent = q.percent + "%";
+      $("a-quota-bar").style.width = Math.min(100, q.percent) + "%";
+      $("a-quota-period").textContent = "周期：" + (q.period_start || "-") + " → " + (q.reset_at || "-");
+      $("a-url").textContent = s.tunnel_url || "-";
+      $("a-tupd").textContent = s.tunnel_updated_at || "-";
+      $("a-cupd").textContent = s.config_updated_at || "-";
+      $("a-crawl").textContent = s.free_crawled_at || "-";
+    } catch (e) {
+      $("admin-action-msg").textContent = "状态刷新失败：隧道可能已失效，等待 watchdog 自动重建后重新进入管理端";
+    }
+  }
+})();
