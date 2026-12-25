@@ -1,6 +1,6 @@
 /* Free Proxy — front-end (no frameworks).
-   Logic: password -> PBKDF2 -> AES-GCM decrypt bundle.enc -> render 3 categories.
-   Admin: password -> server-side scrypt verify via /api/admin/* on current tunnel URL. */
+   Login: password -> PBKDF2 -> AES-256-GCM decrypt data/bundle.enc (gzip) -> render 3 categories.
+   Admin: password -> server-side scrypt verify via /api/admin/* on the current tunnel URL. */
 (() => {
   "use strict";
   const AAD = "pubproxy-bundle-v1";
@@ -19,17 +19,34 @@
   }
   const fmtBytes = (n) => n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(1) + " KB" : (n / 1048576).toFixed(2) + " MB";
 
+  async function fetchBundleEnc() {
+    // 主站相对路径；加 cache:no-store，失败时回退到 raw.githubusercontent（同仓库公开密文）
+    const urls = ["data/bundle.enc"];
+    try {
+      const r0 = await fetch(urls[0], { cache: "no-store" });
+      if (r0.ok) return await r0.json();
+    } catch (e) { /* fall through */ }
+    const r1 = await fetch("https://raw.githubusercontent.com/YCHDDZZ/free-proxy/main/data/bundle.enc", { cache: "no-store" });
+    if (!r1.ok) throw new Error("NETWORK");
+    return await r1.json();
+  }
+
   async function decryptBundle(pw) {
-    const res = await fetch("data/bundle.enc", { cache: "no-store" });
-    if (!res.ok) throw new Error("无法获取配置密文");
-    const e = await res.json();
+    const e = await fetchBundleEnc();
     const salt = b64uToBuf(e.salt), nonce = b64uToBuf(e.nonce), ct = b64uToBuf(e.ct);
     const baseKey = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveKey"]);
     const key = await crypto.subtle.deriveKey(
       { name: "PBKDF2", salt, iterations: e.iters, hash: "SHA-256" }, baseKey,
       { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
     const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: nonce, additionalData: enc.encode(AAD) }, key, ct);
-    return JSON.parse(dec.decode(pt));
+    let jsonBytes = new Uint8Array(pt);
+    if (e.gzip) {
+      const ds = new DecompressionStream("gzip");
+      const stream = new Blob([jsonBytes]).stream().pipeThrough(ds);
+      const buf = await new Response(stream).arrayBuffer();
+      jsonBytes = new Uint8Array(buf);
+    }
+    return JSON.parse(dec.decode(jsonBytes));
   }
 
   function saveBlob(name, text, mime) {
@@ -55,8 +72,8 @@
     box.innerHTML = "";
     if (cat.clash_yaml !== undefined || cat.v2ray_txt !== undefined) {
       const cards = [
-        { title: "Clash / mihomo 配置", desc: "导入 Clash Verge / Clash Meta / Mihomo", ext: "yaml", data: cat.clash_yaml, mime: "text/yaml;charset=utf-8", name: "clash-" + key + ".yaml" },
-        { title: "v2rayN 节点连接", desc: "明文链接，可复制或导入 v2rayN", ext: "txt", data: cat.v2ray_txt, mime: "text/plain;charset=utf-8", name: "v2rayn-" + key + ".txt" },
+        { title: "Clash / mihomo 配置", desc: "导入 Clash Verge / Clash Meta / Mihomo", data: cat.clash_yaml, mime: "text/yaml;charset=utf-8", name: "clash-" + key + ".yaml" },
+        { title: "v2rayN 节点连接", desc: "明文链接，可复制或导入 v2rayN", data: cat.v2ray_txt, mime: "text/plain;charset=utf-8", name: "v2rayn-" + key + ".txt" },
       ];
       for (const c of cards) {
         const div = document.createElement("div"); div.className = "card";
@@ -102,16 +119,22 @@
   // login
   $("login-form").addEventListener("submit", async (ev) => {
     ev.preventDefault();
-    const pw = $("password").value;
+    const pw = $("password").value.trim();
     const msg = $("login-msg"), btn = $("btn-login");
     msg.textContent = ""; btn.disabled = true; btn.textContent = "验证中…";
+    const t0 = performance.now();
     try {
       const bundle = await decryptBundle(pw);
       showMain(bundle);
     } catch (e) {
-      msg.textContent = "密码错误";
+      const name = e && e.name;
+      if (name === "OperationError") msg.textContent = "密码错误";
+      else if (e && e.message === "NETWORK") msg.textContent = "配置下载失败，请检查网络后重试（点“进入”重试）";
+      else msg.textContent = "登录失败：" + (e && e.message ? e.message : name);
       $("password").value = "";
-    } finally { btn.disabled = false; btn.textContent = "进入"; }
+    } finally {
+      btn.disabled = false; btn.textContent = "进入";
+    }
   });
   $("btn-logout").onclick = () => { state.bundle = null; state.adminPass = null; $("app").classList.add("hidden"); $("gate").classList.remove("hidden"); $("password").value = ""; };
 
@@ -120,16 +143,17 @@
   $("btn-admin-cancel").onclick = () => { $("admin-modal").classList.add("hidden"); $("admin-msg").textContent = ""; $("admin-pass").value = ""; };
   $("admin-form").addEventListener("submit", async (ev) => {
     ev.preventDefault();
-    const pw = $("admin-pass").value, msg = $("admin-msg");
+    const pw = $("admin-pass").value.trim(), msg = $("admin-msg");
     msg.textContent = "验证中…";
     try {
       state.apiBase = state.bundle.tunnel_url;
       if (!state.apiBase) throw new Error("当前配置无隧道地址");
-      const r = await fetch(state.apiBase + "/api/status", { cache: "no-store" });
-      if (!r.ok) throw new Error("隧道接口不可达");
-      // verify admin password via a harmless status-less POST? use /api/admin/refresh only after confirm -> use header on /api/admin/refresh would trigger. Instead backend has no verify endpoint; use /api/admin/status? Add: we validate by calling refresh later. For login, verify by attempting a POST to /api/admin/block with wrong action? No.
-      // We add a dedicated /api/admin/ping on the backend.
-      const v = await fetch(state.apiBase + "/api/admin/ping", { method: "POST", headers: { "X-Admin-Pass": pw } });
+      let v;
+      try {
+        v = await fetch(state.apiBase + "/api/admin/ping", { method: "POST", headers: { "X-Admin-Pass": pw } });
+      } catch (netErr) {
+        throw new Error("无法连接代理核心（隧道可能刚重建或网络不通）；请刷新页面稍后再试");
+      }
       if (v.status === 401) throw new Error("管理员密码错误");
       if (!v.ok) throw new Error("服务返回 " + v.status);
       state.adminPass = pw;
