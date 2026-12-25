@@ -108,9 +108,10 @@
       const fb = document.getElementById("free-crawled-at");
       if (fb) fb.textContent = state.bundle.free_crawled_at || "-";
     }
+    // 注意："free" 分类没有 c-free 卡片容器（它用 free-list），这里必须判空，否则后面的列表不会渲染
     const box = $("c-" + key);
-    box.innerHTML = "";
-    if (cat.clash_yaml !== undefined || cat.v2ray_txt !== undefined) {
+    if (box) box.innerHTML = "";
+    if (box && (cat.clash_yaml !== undefined || cat.v2ray_txt !== undefined)) {
       const cards = [
         { title: "Clash / mihomo 配置", desc: "导入 Clash Verge / Clash Meta / Mihomo", data: cat.clash_yaml, mime: "text/yaml;charset=utf-8", name: "clash-" + key + ".yaml" },
         { title: "v2rayN 节点连接", desc: "明文链接，可复制或导入 v2rayN", data: cat.v2ray_txt, mime: "text/plain;charset=utf-8", name: "v2rayn-" + key + ".txt" },
@@ -125,7 +126,9 @@
       }
     }
     if (key === "free") {
-      const fl = $("free-list"); fl.innerHTML = "";
+      const fl = $("free-list");
+      if (!fl) return;
+      fl.innerHTML = "";
       for (const f of (cat.files || [])) {
         const li = document.createElement("li");
         const left = document.createElement("div");
