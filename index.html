@@ -12,7 +12,7 @@ if (location.protocol === "http:" && location.hostname !== "localhost" && locati
 </script>
 <meta name="theme-color" content="#f7a8c4">
 <link rel="icon" type="image/png" href="favicon.png">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <!-- 登录层 -->
@@ -21,6 +21,7 @@ if (location.protocol === "http:" && location.hostname !== "localhost" && locati
     <img class="logo-img big" src="logo.jpg" alt="千早爱音的代理站 logo">
     <h1>千早爱音的代理站</h1>
     <p class="sub">输入访问密码，查看自建英国节点与全球免费节点</p>
+    <div class="login-tip">服务器在英国，国内直连会非常卡，请开代理访问本网站。</div>
     <form id="login-form" autocomplete="off">
       <input id="password" type="password" placeholder="访问密码" autocomplete="current-password" required>
       <button type="submit" id="btn-login">进入</button>
@@ -53,23 +54,23 @@ if (location.protocol === "http:" && location.hostname !== "localhost" && locati
     <section id="cat-tunnel" class="panel">
       <h2 id="t-tunnel"></h2><p id="n-tunnel" class="note"></p>
       <div class="tips">
-        <div class="tip"><b>网络要求</b>客户端只需要 IPv4 网络即可（不需要本机有 IPv6）。经 Cloudflare Quick Tunnel 转发，对国内只支持 IPv4 的电脑同样可用。</div>
-        <div class="tip"><b>有效期</b>临时隧道地址是随机 trycloudflare.com 域名，一般数小时到 1–2 天内可能被回收或更换；不保证长期稳定。地址变化时页面会自动使用最新配置，如节点连不上请刷新本页重新下载。</div>
+        <div class="tip"><b>网络要求</b>客户端只需要 IPv4 网络即可（不需要本机有 IPv6）。经 Cloudflare 临时隧道转发，对国内只支持 IPv4 的电脑同样可用。</div>
+        <div class="tip warn"><b>不稳定、易失效</b>本分类是临时隧道节点，不稳定、容易失效，需要重新获取；失效后请回到本页刷新并重新下载最新的配置文件。</div>
       </div>
       <div class="cards" id="c-tunnel"></div>
     </section>
     <section id="cat-ipv6" class="panel hidden">
       <h2 id="t-ipv6"></h2><p id="n-ipv6" class="note"></p>
       <div class="tips">
-        <div class="tip"><b>网络要求</b>需要客户端支持 IPv6 出站（国内手机流量/宽带有 IPv6 时可用）；纯 IPv4 网络请改用“临时隧道”分类。</div>
-        <div class="tip"><b>稳定性</b>地址固定不变，无需域名和证书，是本站最稳定的类型。</div>
+        <div class="tip"><b>稳定可靠</b>地址固定不变、稳定可靠，无需域名和证书；需要客户端支持 IPv6 出站（国内手机流量/宽带有 IPv6 时可用）。</div>
+        <div class="tip"><b>纯 IPv4 网络</b>如果电脑只有 IPv4 网络、无法使用 IPv6，请改用“临时隧道”分类。</div>
       </div>
       <div class="cards" id="c-ipv6"></div>
     </section>
     <section id="cat-free" class="panel hidden">
       <h2 id="t-free"></h2><p id="n-free" class="note"></p>
       <div class="tips">
-        <div class="tip warn"><b>容易失效</b>第三方免费节点不是本站维护，随时可能失效（快则几小时、慢则一两天）。服务器每天 00:00 直接覆盖更新为最新一批；如使用时大量节点失效，请记得回到本页，下载最新的配置文件。</div>
+        <div class="tip warn"><b>不稳定、易失效</b>第三方免费节点不是本站维护，不稳定、容易失效，需要重新获取。失效后请回到本页，重新下载最新的配置文件。</div>
       </div>
       <div id="free-meta" class="muted"></div><ul id="free-list" class="files"></ul>
     </section>

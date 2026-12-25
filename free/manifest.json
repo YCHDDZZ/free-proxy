@@ -1,0 +1,55 @@
+{
+  "updated_at": "2026-12-25 23:42:19",
+  "items": [
+    {
+      "name": "cg0.txt",
+      "size": 0,
+      "url": "free/cg0.txt"
+    },
+    {
+      "name": "cg1.txt",
+      "size": 112136,
+      "url": "free/cg1.txt"
+    },
+    {
+      "name": "cg2.txt",
+      "size": 1173472,
+      "url": "free/cg2.txt"
+    },
+    {
+      "name": "cg3.txt",
+      "size": 6540,
+      "url": "free/cg3.txt"
+    },
+    {
+      "name": "cg4.txt",
+      "size": 440,
+      "url": "free/cg4.txt"
+    },
+    {
+      "name": "sc0.yaml",
+      "size": 175801,
+      "url": "free/sc0.yaml"
+    },
+    {
+      "name": "sc1.yaml",
+      "size": 157265,
+      "url": "free/sc1.yaml"
+    },
+    {
+      "name": "sc2.yaml",
+      "size": 2452313,
+      "url": "free/sc2.yaml"
+    },
+    {
+      "name": "sc3.yaml",
+      "size": 8516,
+      "url": "free/sc3.yaml"
+    },
+    {
+      "name": "sc4.yaml",
+      "size": 16,
+      "url": "free/sc4.yaml"
+    }
+  ]
+}

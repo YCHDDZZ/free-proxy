@@ -129,14 +129,14 @@
       for (const f of (cat.files || [])) {
         const li = document.createElement("li");
         const left = document.createElement("div");
-        const nm = document.createElement("a"); nm.href = "javascript:void(0)"; nm.textContent = f.name;
-        nm.onclick = () => saveB64(f.name, f.data, f.name.endsWith(".yaml") ? "text/yaml;charset=utf-8" : "application/octet-stream");
+        // 直接指向站点上的明文文件（free/<name>），右键可另存；点击也走下载
+        const nm = document.createElement("a"); nm.href = f.url || ("free/" + f.name); nm.textContent = f.name; nm.setAttribute("download", f.name);
         const meta = document.createElement("span"); meta.className = "muted"; meta.textContent = " " + fmtBytes(f.size);
         left.appendChild(nm); left.appendChild(meta);
         const right = document.createElement("span"); right.className = "muted"; right.textContent = "下载";
         li.appendChild(left); li.appendChild(right); fl.appendChild(li);
       }
-      $("free-meta").textContent = `来源：${cat.source || ""} · 最近抓取：${state.bundle.free_crawled_at || "尚未抓取"}`;
+      $("free-meta").textContent = `第三方免费节点 · 更新时间：${state.bundle.free_crawled_at || "尚未更新"} · 失效后请回来重新下载`;
     }
   }
 
