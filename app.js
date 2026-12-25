@@ -105,7 +105,7 @@
     if (box && (cat.clash_yaml !== undefined || cat.v2ray_txt !== undefined)) {
       const cards = [
         { title: "Clash / mihomo 配置", desc: "导入 Clash Verge / Clash Meta / Mihomo", data: cat.clash_yaml, mime: "text/yaml;charset=utf-8", name: "clash-" + key + ".yaml" },
-        { title: "v2rayN 节点连接", desc: "明文链接，可复制或导入 v2rayN", data: cat.v2ray_txt, mime: "text/plain;charset=utf-8", name: "v2rayn-" + key + ".txt" },
+        { title: "v2rayN 订阅（Base64）", desc: "Base64 编码的节点订阅，导入 v2rayN 即可", data: cat.v2ray_txt, mime: "text/plain;charset=utf-8", name: "v2rayn-" + key + ".txt" },
       ];
       for (const c of cards) {
         const div = document.createElement("div"); div.className = "card";
@@ -135,7 +135,7 @@
         const card = document.createElement("div"); card.className = "card";
         const h3 = document.createElement("h3"); h3.textContent = f.name;
         const p = document.createElement("p");
-        p.textContent = (isClash ? "Clash / mihomo 配置" : "v2rayN 节点订阅") + " · " + fmtBytes(f.size);
+        p.textContent = (isClash ? "Clash / mihomo 配置" : "v2rayN 订阅（Base64）") + " · " + fmtBytes(f.size);
         const btn = document.createElement("button"); btn.className = "dl"; btn.type = "button";
         btn.textContent = f.size === 0 ? "空文件（0 B）" : ("下载 " + f.name);
         btn.disabled = !f.data;
