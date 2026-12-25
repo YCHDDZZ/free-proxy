@@ -19,11 +19,11 @@
   }
   const fmtBytes = (n) => n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(1) + " KB" : (n / 1048576).toFixed(2) + " MB";
 
-  async function fetchWithTimeout(url, ms) {
+  async function fetchWithTimeout(url, ms, opts) {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), ms);
     try {
-      return await fetch(url, { cache: "no-store", signal: ctrl.signal });
+      return await fetch(url, Object.assign({ cache: "no-store", signal: ctrl.signal }, opts || {}));
     } finally { clearTimeout(t); }
   }
 
@@ -145,13 +145,32 @@
 
   function showMain(bundle) {
     state.bundle = bundle;
+    state.adminPass = null;
+    state.apiBase = null;
     $("gate").classList.add("hidden");
     $("app").classList.remove("hidden");
-    $("admin").classList.add("hidden");
+    setAdminMode(false);
     $("updated-at").textContent = "生成于 " + (bundle.generated_at || "");
     const notice = document.getElementById("site-notice");
     if (notice) notice.textContent = bundle.notice || "";
     for (const k of ["tunnel", "ipv6", "free"]) renderCategory(k, bundle.categories[k]);
+  }
+
+  // 普通端 / 管理端：同一个页面内切换显示，不换页面、不显示任何隧道地址
+  function setAdminMode(on) {
+    const site = $("site-content"), admin = $("admin-panel");
+    const openBtn = $("btn-admin-open");
+    if (on) {
+      site.classList.add("hidden");
+      admin.classList.remove("hidden");
+      openBtn.textContent = "返回普通端";
+      openBtn.classList.add("active-mode");
+    } else {
+      admin.classList.add("hidden");
+      site.classList.remove("hidden");
+      openBtn.textContent = "切换到管理端";
+      openBtn.classList.remove("active-mode");
+    }
   }
 
   // tabs
@@ -167,7 +186,6 @@
     const pw = $("password").value.trim();
     const msg = $("login-msg"), btn = $("btn-login");
     msg.textContent = ""; btn.disabled = true; btn.textContent = "验证中…";
-    const t0 = performance.now();
     try {
       const bundle = await decryptBundle(pw);
       showMain(bundle);
@@ -182,58 +200,67 @@
       btn.disabled = false; btn.textContent = "进入";
     }
   });
-  $("btn-logout").onclick = () => { state.bundle = null; state.adminPass = null; $("app").classList.add("hidden"); $("gate").classList.remove("hidden"); $("password").value = ""; };
+  $("btn-logout").onclick = () => {
+    state.bundle = null; state.adminPass = null; state.apiBase = null;
+    setAdminMode(false);
+    $("app").classList.add("hidden"); $("gate").classList.remove("hidden"); $("password").value = "";
+  };
 
   // ---------- admin ----------
+  // 右上角按钮：未验证时弹窗要管理员密码；已验证则直接在普通端 / 管理端之间切换
   $("btn-admin-open").onclick = () => {
+    if (state.adminPass) {
+      const goingAdmin = $("admin-panel").classList.contains("hidden");
+      setAdminMode(goingAdmin);
+      if (goingAdmin) refreshStatus();
+      return;
+    }
     $("admin-modal").classList.remove("hidden");
     $("admin-msg").textContent = "";
-    const saved = window.__FP_ADMIN__ || (state.bundle && state.bundle.admin_url) || "";
-    $("admin-url").value = saved;
+    $("admin-pass").value = "";
     $("admin-pass").focus();
   };
   $("btn-admin-cancel").onclick = () => { $("admin-modal").classList.add("hidden"); $("admin-msg").textContent = ""; $("admin-pass").value = ""; };
   $("admin-form").addEventListener("submit", async (ev) => {
     ev.preventDefault();
-    const pw = $("admin-pass").value.trim(), msg = $("admin-msg");
-    msg.textContent = "验证中…";
+    const pw = $("admin-pass").value.trim(), msg = $("admin-msg"), btn = $("btn-admin-ok");
+    msg.textContent = "验证中…"; btn.disabled = true;
     try {
-      // 管理端 API 走独立的管理员隧道（不随客户端临时隧道重建而改变）
-      let base = $("admin-url").value.trim().replace(/\/+$/, "");
-      if (base && !/^https:\/\//.test(base) && !/^http:\/\//.test(base)) base = "https://" + base;
-      if (!base) base = (state.bundle && state.bundle.admin_url) || "";
-      if (!base) throw new Error("没有管理员隧道地址：请刷新页面获取最新配置，或在地址框填入管理端地址");
+      // 管理接口地址由页面从配置包中自动取得（管理员隧道，普通用户看不到也不需要填写）
+      const base = (state.bundle && state.bundle.admin_url) || state.adminFallbackBase || "";
+      if (!base) throw new Error("管理员服务暂不可用，请刷新页面后重试");
       state.apiBase = base;
       let v;
       try {
-        v = await fetch(state.apiBase + "/api/admin/ping", { method: "POST", headers: { "X-Admin-Pass": pw } });
+        v = await fetchWithTimeout(base + "/api/admin/ping", 15000, { method: "POST", headers: { "X-Admin-Pass": pw } });
       } catch (netErr) {
-        throw new Error("无法连接代理核心（隧道可能刚重建或网络不通）；请刷新页面稍后再试");
+        throw new Error("无法连接代理核心，请稍后重试");
       }
       if (v.status === 401) throw new Error("管理员密码错误");
       if (!v.ok) throw new Error("服务返回 " + v.status);
       state.adminPass = pw;
-      try { localStorage.setItem("fp_admin_base", base); window.__FP_ADMIN__ = base; } catch (e) {}
       $("admin-modal").classList.add("hidden");
-      $("app").classList.add("hidden");
-      $("admin").classList.remove("hidden");
       msg.textContent = ""; $("admin-pass").value = "";
+      setAdminMode(true);
       refreshStatus();
     } catch (e) {
       msg.textContent = e.message || "验证失败";
-    }
+    } finally { btn.disabled = false; }
   });
-  $("btn-admin-back").onclick = () => { $("admin").classList.add("hidden"); $("app").classList.remove("hidden"); };
 
-  async function adminPost(action) {
+  function adminPost(action) {
     const msg = $("admin-action-msg");
-    try {
-      const r = await fetch(state.apiBase + "/api/admin/" + action, { method: "POST", headers: { "X-Admin-Pass": state.adminPass } });
-      const j = await r.json().catch(() => ({}));
-      if (r.status === 401) { msg.textContent = "管理员密码已失效，请重新验证"; return; }
-      msg.textContent = j.ok ? "已执行：" + action : ("失败：" + (j.error || r.status));
-      refreshStatus();
-    } catch (e) { msg.textContent = "请求失败：隧道可能已失效，请刷新页面等待自动重建"; }
+    msg.textContent = "正在执行…";
+    fetchWithTimeout(state.apiBase + "/api/admin/" + action, 20000, { method: "POST", headers: { "X-Admin-Pass": state.adminPass } })
+      .then(r => r.json().catch(() => ({})).then(j => ({ status: r.status, j })))
+      .then(({ status, j }) => {
+        if (status === 401) { msg.textContent = "管理员密码已失效，请重新验证"; state.adminPass = null; return; }
+        if (action === "block") msg.textContent = j.ok ? "已切断所有代理连接" : ("失败：" + (j.error || status));
+        else if (action === "resume") msg.textContent = j.ok ? "已恢复服务" : (j.error === "quota_blocked" ? "流量已达上限，需等到配额重置日自动恢复" : "失败：" + (j.error || status));
+        else msg.textContent = j.ok ? "已执行" : ("失败：" + (j.error || status));
+        refreshStatus();
+      })
+      .catch(() => { msg.textContent = "请求失败：管理通道不可达，请稍后重试"; });
   }
   $("btn-block").onclick = () => { if (confirm("确定立即切断所有代理连接？")) adminPost("block"); };
   $("btn-resume").onclick = () => adminPost("resume");
@@ -241,29 +268,28 @@
     // 蓝绿切换：supervisor 立即把热备提升为 active，旧地址保留临时连接，不阻塞当前请求
     const msg = $("admin-action-msg");
     msg.textContent = "正在切换新配置（蓝绿重建，不中断现有连接）…";
-    fetch(state.apiBase + "/api/admin/refresh", { method: "POST", headers: { "X-Admin-Pass": state.adminPass } })
+    fetchWithTimeout(state.apiBase + "/api/admin/refresh", 30000, { method: "POST", headers: { "X-Admin-Pass": state.adminPass } })
       .then(r => r.json().catch(() => ({})).then(j => ({ status: r.status, j })))
       .then(({ status, j }) => {
-        if (status === 401) { msg.textContent = "管理员密码已失效，请重新验证"; return; }
+        if (status === 401) { msg.textContent = "管理员密码已失效，请重新验证"; state.adminPass = null; return; }
         if (j.ok && j.queued && !j.promoted) {
           msg.textContent = "已提交：正在后台准备新隧道，约 30–60 秒后切换完成；届时刷新页面即可。当前连接不受影响。";
         } else if (j.ok && j.promoted) {
-          msg.textContent = "已完成切换：新的客户端隧道地址为 " + j.tunnel_url + "；旧地址连接会继续保留一段时间。页面稍后刷新即可重新下载配置。";
-          // 立即刷新客户端配置包（后台异步渲染并推送，稍后生效）
-          state.apiBase = j.admin_url || state.apiBase;
-          refreshStatus().catch(() => {});
-          setTimeout(() => { try { localStorage.setItem("fp_admin_base", state.apiBase); } catch (e) {} }, 100);
+          msg.textContent = "已完成切换：新的客户端隧道地址为 " + j.tunnel_url + "；旧地址连接会继续保留一段时间。稍后刷新页面重新下载配置即可。";
+          state.adminFallbackBase = j.admin_url || state.apiBase;
+          refreshStatus();
         } else {
           msg.textContent = "切换失败：" + (j.error || status);
         }
       })
-      .catch(() => { msg.textContent = "请求失败：管理隧道不可达，请检查网络或刷新页面"; });
+      .catch(() => { msg.textContent = "请求失败：管理通道不可达，请稍后重试"; });
   };
   $("btn-reload").onclick = () => refreshStatus();
 
   async function refreshStatus() {
     try {
       const r = await fetch(state.apiBase + "/api/status", { cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
       const s = await r.json();
       $("a-core").textContent = s.core_active === "active" ? "运行中" : s.core_active;
       $("a-tunnel").textContent = s.tunnel_active === "active" ? "运行中" : s.tunnel_active;
@@ -275,12 +301,12 @@
       $("a-quota-bar").style.width = Math.min(100, q.percent) + "%";
       $("a-quota-period").textContent = "周期：" + (q.period_start || "-") + " → " + (q.reset_at || "-");
       $("a-url").textContent = s.tunnel_url || "-";
-      $("a-admin-url").textContent = s.admin_url || "-";
       $("a-tupd").textContent = s.tunnel_updated_at || "-";
       $("a-cupd").textContent = s.config_updated_at || "-";
       $("a-crawl").textContent = s.free_crawled_at || "-";
+      $("admin-action-msg").textContent = "";
     } catch (e) {
-      $("admin-action-msg").textContent = "状态刷新失败：隧道可能已失效，等待 watchdog 自动重建后重新进入管理端";
+      $("admin-action-msg").textContent = "状态刷新失败：管理通道暂不可达，请稍后点“刷新状态”重试";
     }
   }
 })();

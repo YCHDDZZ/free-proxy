@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>千早爱音的代理站</title>
+<meta name="theme-color" content="#f7a8c4">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="style.css?v=10">
 <script>
 // 密码解密必须使用 WebCrypto，而 WebCrypto 只在 HTTPS 安全上下文可用；用 http:// 打开时强制升级到 https://
 if (location.protocol === "http:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
   location.replace("https://" + location.host + location.pathname + location.search + location.hash);
 }
 </script>
-<meta name="theme-color" content="#f7a8c4">
-<link rel="icon" type="image/png" href="favicon.png">
-<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <!-- 登录层 -->
@@ -31,7 +31,7 @@ if (location.protocol === "http:" && location.hostname !== "localhost" && locati
   </div>
 </section>
 
-<!-- 主界面 -->
+<!-- 主界面：普通端与管理端在同一个页面内切换，不再分成两个页面 -->
 <section id="app" class="app hidden">
   <header class="topbar">
     <div class="brand"><img class="logo-img small" src="logo.jpg" alt=""><span>千早爱音的代理站</span></div>
@@ -43,100 +43,92 @@ if (location.protocol === "http:" && location.hostname !== "localhost" && locati
   </header>
 
   <main class="wrap">
-    <nav class="tabs" id="tabs">
-      <button class="tab active" data-cat="tunnel" type="button">自建英国 · 临时隧道</button>
-      <button class="tab" data-cat="ipv6" type="button">自建英国 · 稳定 IPv6</button>
-      <button class="tab" data-cat="free" type="button">全球免费节点</button>
-    </nav>
+    <!-- 普通端内容 -->
+    <div id="site-content">
+      <nav class="tabs" id="tabs">
+        <button class="tab active" data-cat="tunnel" type="button">自建英国 · 临时隧道</button>
+        <button class="tab" data-cat="ipv6" type="button">自建英国 · 稳定 IPv6</button>
+        <button class="tab" data-cat="free" type="button">全球免费节点</button>
+      </nav>
 
-    <div class="notice" id="site-notice"></div>
+      <div class="notice" id="site-notice"></div>
 
-    <section id="cat-tunnel" class="panel">
-      <h2 id="t-tunnel"></h2><p id="n-tunnel" class="note"></p>
-      <div class="tips">
-        <div class="tip"><b>网络要求</b>客户端只需要 IPv4 网络即可（不需要本机有 IPv6）。经 Cloudflare 临时隧道转发，对国内只支持 IPv4 的电脑同样可用。</div>
-        <div class="tip warn"><b>不稳定、易失效</b>本分类是临时隧道节点，不稳定、容易失效，需要重新获取；失效后请回到本页刷新并重新下载最新的配置文件。</div>
+      <section id="cat-tunnel" class="panel">
+        <h2 id="t-tunnel"></h2><p id="n-tunnel" class="note"></p>
+        <div class="tips">
+          <div class="tip"><b>网络要求</b>客户端只需要 IPv4 网络即可（不需要本机有 IPv6）。经 Cloudflare 临时隧道转发，对国内只支持 IPv4 的电脑同样可用。</div>
+          <div class="tip warn"><b>不稳定、易失效</b>本分类是临时隧道节点，不稳定、容易失效，需要重新获取；失效后请回到本页刷新并重新下载最新的配置文件。</div>
+        </div>
+        <div class="cards" id="c-tunnel"></div>
+      </section>
+      <section id="cat-ipv6" class="panel hidden">
+        <h2 id="t-ipv6"></h2><p id="n-ipv6" class="note"></p>
+        <div class="tips">
+          <div class="tip"><b>稳定可靠</b>地址固定不变、稳定可靠，无需域名和证书；需要客户端支持 IPv6 出站（国内手机流量/宽带有 IPv6 时可用）。</div>
+          <div class="tip"><b>纯 IPv4 网络</b>如果电脑只有 IPv4 网络、无法使用 IPv6，请改用“临时隧道”分类。</div>
+        </div>
+        <div class="cards" id="c-ipv6"></div>
+      </section>
+      <section id="cat-free" class="panel hidden">
+        <h2 id="t-free"></h2><p id="n-free" class="note"></p>
+        <div class="tips">
+          <div class="tip warn"><b>不稳定、易失效</b>第三方免费节点不是本站维护，不稳定、容易失效，需要重新获取。失效后请回到本页，重新下载最新的配置文件。</div>
+        </div>
+        <div id="free-meta" class="muted"></div><ul id="free-list" class="files"></ul>
+      </section>
+    </div>
+
+    <!-- 管理端内容：同一页面内切换显示 -->
+    <section id="admin-panel" class="admin-panel hidden">
+      <div class="admin-head">
+        <h2>管理端</h2>
+        <span class="muted">管理员已通过验证</span>
       </div>
-      <div class="cards" id="c-tunnel"></div>
-    </section>
-    <section id="cat-ipv6" class="panel hidden">
-      <h2 id="t-ipv6"></h2><p id="n-ipv6" class="note"></p>
-      <div class="tips">
-        <div class="tip"><b>稳定可靠</b>地址固定不变、稳定可靠，无需域名和证书；需要客户端支持 IPv6 出站（国内手机流量/宽带有 IPv6 时可用）。</div>
-        <div class="tip"><b>纯 IPv4 网络</b>如果电脑只有 IPv4 网络、无法使用 IPv6，请改用“临时隧道”分类。</div>
+      <div class="admin-grid">
+        <div class="stat"><div class="k">核心状态</div><div id="a-core" class="v">-</div></div>
+        <div class="stat"><div class="k">隧道状态</div><div id="a-tunnel" class="v">-</div></div>
+        <div class="stat"><div class="k">当前封锁</div><div id="a-blocked" class="v">-</div></div>
+        <div class="stat"><div class="k">配额重置</div><div id="a-reset" class="v small-text">-</div></div>
       </div>
-      <div class="cards" id="c-ipv6"></div>
-    </section>
-    <section id="cat-free" class="panel hidden">
-      <h2 id="t-free"></h2><p id="n-free" class="note"></p>
-      <div class="tips">
-        <div class="tip warn"><b>不稳定、易失效</b>第三方免费节点不是本站维护，不稳定、容易失效，需要重新获取。失效后请回到本页，重新下载最新的配置文件。</div>
+
+      <div class="quota-card">
+        <div class="row between"><strong>本月流量配额（双向合计）</strong><span id="a-quota-text" class="muted">-</span></div>
+        <div class="bar"><div id="a-quota-bar" class="bar-fill" style="width:0%"></div></div>
+        <div class="row between small-text muted"><span id="a-quota-period">-</span><span id="a-quota-pct">0%</span></div>
       </div>
-      <div id="free-meta" class="muted"></div><ul id="free-list" class="files"></ul>
+
+      <div class="actions">
+        <button id="btn-refresh" class="primary" type="button">更新配置（重建隧道 + 重推配置）</button>
+        <button id="btn-block" class="danger" type="button">立即切断所有代理连接</button>
+        <button id="btn-resume" class="ghost" type="button">恢复服务</button>
+        <button id="btn-reload" class="ghost" type="button">刷新状态</button>
+      </div>
+      <p id="admin-action-msg" class="msg"></p>
+
+      <div class="meta-card">
+        <div><span class="muted">当前隧道</span><code id="a-url">-</code></div>
+        <div><span class="muted">隧道更新时间</span><span id="a-tupd">-</span></div>
+        <div><span class="muted">配置更新时间</span><span id="a-cupd">-</span></div>
+        <div><span class="muted">免费节点爬取时间</span><span id="a-crawl">-</span></div>
+      </div>
     </section>
   </main>
   <footer class="foot">千早爱音的代理站 · 简约樱粉</footer>
 </section>
 
-<!-- 管理员密码弹窗 -->
+<!-- 管理员密码弹窗（只输密码，不需要填任何地址） -->
 <div id="admin-modal" class="modal hidden" role="dialog" aria-modal="true">
   <div class="modal-card">
     <h3>管理员验证</h3>
-    <p class="sub">请输入管理员密码进入管理端</p>
+    <p class="sub">请输入管理员密码</p>
     <form id="admin-form" autocomplete="off">
       <input id="admin-pass" type="password" placeholder="管理员密码" autocomplete="off" required>
-      <input id="admin-url" type="text" placeholder="管理端地址（可选，默认使用上次保存的 admin 隧道）" autocomplete="off">
       <div class="row"><button type="submit" id="btn-admin-ok">验证</button><button type="button" id="btn-admin-cancel" class="ghost">取消</button></div>
     </form>
     <p id="admin-msg" class="msg"></p>
   </div>
 </div>
 
-<!-- 管理端 -->
-<section id="admin" class="app hidden">
-  <header class="topbar">
-    <div class="brand"><img class="logo-img small" src="logo.jpg" alt=""><span>管理端</span></div>
-    <div class="top-actions"><button id="btn-admin-back" class="ghost" type="button">返回主页面</button></div>
-  </header>
-  <main class="wrap admin-wrap">
-    <div class="admin-grid">
-      <div class="stat"><div class="k">核心状态</div><div id="a-core" class="v">-</div></div>
-      <div class="stat"><div class="k">隧道状态</div><div id="a-tunnel" class="v">-</div></div>
-      <div class="stat"><div class="k">当前封锁</div><div id="a-blocked" class="v">-</div></div>
-      <div class="stat"><div class="k">配额重置</div><div id="a-reset" class="v small-text">-</div></div>
-    </div>
-
-    <div class="quota-card">
-      <div class="row between"><strong>本月流量配额（双向合计）</strong><span id="a-quota-text" class="muted">-</span></div>
-      <div class="bar"><div id="a-quota-bar" class="bar-fill" style="width:0%"></div></div>
-      <div class="row between small-text muted"><span id="a-quota-period">-</span><span id="a-quota-pct">0%</span></div>
-    </div>
-
-    <div class="actions">
-      <button id="btn-refresh" class="primary" type="button">更新配置（重建隧道 + 重推配置）</button>
-      <button id="btn-block" class="danger" type="button">立即切断所有代理连接</button>
-      <button id="btn-resume" class="ghost" type="button">恢复服务</button>
-      <button id="btn-reload" class="ghost" type="button">刷新状态</button>
-    </div>
-    <p id="admin-action-msg" class="msg"></p>
-
-    <div class="meta-card">
-      <div><span class="muted">当前隧道</span><code id="a-url">-</code></div>
-      <div><span class="muted">管理员隧道</span><code id="a-admin-url">-</code></div>
-      <div><span class="muted">隧道更新时间</span><span id="a-tupd">-</span></div>
-      <div><span class="muted">配置更新时间</span><span id="a-cupd">-</span></div>
-      <div><span class="muted">免费节点爬取时间</span><span id="a-crawl">-</span></div>
-    </div>
-  </main>
-  <footer class="foot">千早爱音的代理站 · 管理端</footer>
-</section>
-
-<script>
-// 管理端 API 基地址：管理员进入时保存的当前 admin 隧道；没有时用 NO_ADMIN_URL 占位（管理端会提示）
-window.__FP_ADMIN__ = (function () {
-  try { return localStorage.getItem("fp_admin_base") || ""; } catch (e) { return ""; }
-})();
-</script>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
