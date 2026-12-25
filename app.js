@@ -61,6 +61,9 @@
   }
 
   async function decryptBundle(pw) {
+    if (!window.crypto || !window.crypto.subtle) {
+      throw new Error("当前页面不是 HTTPS 安全上下文，浏览器不提供 crypto.subtle。请改用 https://free.proxy-ychddzz.abrdns.com/ 访问（不要用 http://）");
+    }
     const e = await fetchBundleEnc();
     const salt = b64uToBuf(e.salt), nonce = b64uToBuf(e.nonce), ct = b64uToBuf(e.ct);
     const baseKey = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveKey"]);
@@ -158,6 +161,7 @@
     } catch (e) {
       const name = e && e.name;
       if (name === "OperationError") msg.textContent = "密码错误";
+      else if (e && /crypto\.subtle|HTTPS/.test(e.message || "")) msg.textContent = "请使用 https:// 访问本站（当前是 http://，浏览器加密功能不可用）";
       else if (e && e.message === "NETWORK") msg.textContent = "配置下载失败，请检查网络后重试（点“进入”重试）";
       else msg.textContent = "登录失败：" + (e && e.message ? e.message : name);
       $("password").value = "";

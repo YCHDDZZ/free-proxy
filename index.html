@@ -4,9 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>千早爱音的代理站</title>
+<script>
+// 密码解密必须使用 WebCrypto，而 WebCrypto 只在 HTTPS 安全上下文可用；用 http:// 打开时强制升级到 https://
+if (location.protocol === "http:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+  location.replace("https://" + location.host + location.pathname + location.search + location.hash);
+}
+</script>
 <meta name="theme-color" content="#f7a8c4">
 <link rel="icon" type="image/png" href="favicon.png">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <!-- 登录层 -->
@@ -100,6 +106,6 @@
   <footer class="foot">千早爱音的代理站 · 管理端</footer>
 </section>
 
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
