@@ -172,15 +172,25 @@
   $("btn-logout").onclick = () => { state.bundle = null; state.adminPass = null; $("app").classList.add("hidden"); $("gate").classList.remove("hidden"); $("password").value = ""; };
 
   // ---------- admin ----------
-  $("btn-admin-open").onclick = () => { $("admin-modal").classList.remove("hidden"); $("admin-pass").focus(); };
+  $("btn-admin-open").onclick = () => {
+    $("admin-modal").classList.remove("hidden");
+    $("admin-msg").textContent = "";
+    const saved = window.__FP_ADMIN__ || (state.bundle && state.bundle.admin_url) || "";
+    $("admin-url").value = saved;
+    $("admin-pass").focus();
+  };
   $("btn-admin-cancel").onclick = () => { $("admin-modal").classList.add("hidden"); $("admin-msg").textContent = ""; $("admin-pass").value = ""; };
   $("admin-form").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const pw = $("admin-pass").value.trim(), msg = $("admin-msg");
     msg.textContent = "验证中…";
     try {
-      state.apiBase = state.bundle.tunnel_url;
-      if (!state.apiBase) throw new Error("当前配置无隧道地址");
+      // 管理端 API 走独立的管理员隧道（不随客户端临时隧道重建而改变）
+      let base = $("admin-url").value.trim().replace(/\/+$/, "");
+      if (base && !/^https:\/\//.test(base) && !/^http:\/\//.test(base)) base = "https://" + base;
+      if (!base) base = (state.bundle && state.bundle.admin_url) || "";
+      if (!base) throw new Error("没有管理员隧道地址：请刷新页面获取最新配置，或在地址框填入管理端地址");
+      state.apiBase = base;
       let v;
       try {
         v = await fetch(state.apiBase + "/api/admin/ping", { method: "POST", headers: { "X-Admin-Pass": pw } });
@@ -190,6 +200,7 @@
       if (v.status === 401) throw new Error("管理员密码错误");
       if (!v.ok) throw new Error("服务返回 " + v.status);
       state.adminPass = pw;
+      try { localStorage.setItem("fp_admin_base", base); window.__FP_ADMIN__ = base; } catch (e) {}
       $("admin-modal").classList.add("hidden");
       $("app").classList.add("hidden");
       $("admin").classList.remove("hidden");
@@ -213,7 +224,28 @@
   }
   $("btn-block").onclick = () => { if (confirm("确定立即切断所有代理连接？")) adminPost("block"); };
   $("btn-resume").onclick = () => adminPost("resume");
-  $("btn-refresh").onclick = () => { $("admin-action-msg").textContent = "已提交，正在重建隧道并更新配置，约 20–60 秒后刷新页面…"; adminPost("refresh"); };
+  $("btn-refresh").onclick = () => {
+    // 蓝绿切换：supervisor 立即把热备提升为 active，旧地址保留临时连接，不阻塞当前请求
+    const msg = $("admin-action-msg");
+    msg.textContent = "正在切换新配置（蓝绿重建，不中断现有连接）…";
+    fetch(state.apiBase + "/api/admin/refresh", { method: "POST", headers: { "X-Admin-Pass": state.adminPass } })
+      .then(r => r.json().catch(() => ({})).then(j => ({ status: r.status, j })))
+      .then(({ status, j }) => {
+        if (status === 401) { msg.textContent = "管理员密码已失效，请重新验证"; return; }
+        if (j.ok && j.queued && !j.promoted) {
+          msg.textContent = "已提交：正在后台准备新隧道，约 30–60 秒后切换完成；届时刷新页面即可。当前连接不受影响。";
+        } else if (j.ok && j.promoted) {
+          msg.textContent = "已完成切换：新的客户端隧道地址为 " + j.tunnel_url + "；旧地址连接会继续保留一段时间。页面稍后刷新即可重新下载配置。";
+          // 立即刷新客户端配置包（后台异步渲染并推送，稍后生效）
+          state.apiBase = j.admin_url || state.apiBase;
+          refreshStatus().catch(() => {});
+          setTimeout(() => { try { localStorage.setItem("fp_admin_base", state.apiBase); } catch (e) {} }, 100);
+        } else {
+          msg.textContent = "切换失败：" + (j.error || status);
+        }
+      })
+      .catch(() => { msg.textContent = "请求失败：管理隧道不可达，请检查网络或刷新页面"; });
+  };
   $("btn-reload").onclick = () => refreshStatus();
 
   async function refreshStatus() {
@@ -230,6 +262,7 @@
       $("a-quota-bar").style.width = Math.min(100, q.percent) + "%";
       $("a-quota-period").textContent = "周期：" + (q.period_start || "-") + " → " + (q.reset_at || "-");
       $("a-url").textContent = s.tunnel_url || "-";
+      $("a-admin-url").textContent = s.admin_url || "-";
       $("a-tupd").textContent = s.tunnel_updated_at || "-";
       $("a-cupd").textContent = s.config_updated_at || "-";
       $("a-crawl").textContent = s.free_crawled_at || "-";
