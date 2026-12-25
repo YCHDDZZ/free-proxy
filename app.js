@@ -89,43 +89,67 @@
     a.href = url; a.download = name; document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 500);
   }
-  function saveB64(name, b64, mime) {
+  function b64ToText(b64) {
     const bin = atob(b64), buf = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-    const url = URL.createObjectURL(new Blob([buf], { type: mime || "application/octet-stream" }));
-    const a = document.createElement("a");
-    a.href = url; a.download = name; document.body.appendChild(a); a.click();
-    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 500);
+    return new TextDecoder("utf-8").decode(buf);
   }
 
   function renderCategory(key, cat) {
     $("t-" + key).textContent = cat.title;
     $("n-" + key).textContent = cat.note;
-    if (key === "tunnel") {
-      const fb = document.getElementById("free-crawled-at");
-      if (fb) fb.textContent = state.bundle.free_crawled_at || "-";
+    const box = $("c-" + key);
+    if (box) box.innerHTML = "";
+
+    // 自建节点（tunnel / ipv6）：两张卡片——Clash 配置 + v2rayN 链接
+    if (box && (cat.clash_yaml !== undefined || cat.v2ray_txt !== undefined)) {
+      const cards = [
+        { title: "Clash / mihomo 配置", desc: "导入 Clash Verge / Clash Meta / Mihomo", data: cat.clash_yaml, mime: "text/yaml;charset=utf-8", name: "clash-" + key + ".yaml" },
+        { title: "v2rayN 节点连接", desc: "明文链接，可复制或导入 v2rayN", data: cat.v2ray_txt, mime: "text/plain;charset=utf-8", name: "v2rayn-" + key + ".txt" },
+      ];
+      for (const c of cards) {
+        const div = document.createElement("div"); div.className = "card";
+        div.innerHTML = `<h3>${c.title}</h3><p>${c.desc}</p>`;
+        const btn = document.createElement("button"); btn.className = "dl"; btn.type = "button"; btn.textContent = "下载 " + c.name;
+        btn.disabled = !c.data || !c.data.trim() || c.data.trim().startsWith("#");
+        btn.onclick = () => {
+          try { saveBlob(c.name, c.data, c.mime); } catch (err) { alert("下载失败：" + (err && err.message ? err.message : err)); }
+        };
+        div.appendChild(btn); box.appendChild(div);
+      }
     }
-    // 通用文件列表分类（free_clash / free_v2ray）：各用独立的 <key>-list / <key>-meta 容器
+
+    // 第三方免费节点（free_clash / free_v2ray）：与上面完全一致的卡片 + 下载按钮，每个文件一张卡
     if (cat.files !== undefined) {
-      const fl = $(key + "-list"), metaEl = $(key + "-meta");
-      if (!fl) return;
-      fl.innerHTML = "";
+      const metaEl = $(key + "-meta");
+      if (metaEl) metaEl.textContent = `第三方免费节点 · 更新时间：${state.bundle.free_crawled_at || "尚未更新"} · 失效后请回来重新下载`;
+      if (!box) return;
       const files = cat.files || [];
       if (!files.length) {
-        const li = document.createElement("li"); li.className = "muted"; li.textContent = "暂无文件，请稍后再来或刷新页面。";
-        fl.appendChild(li);
+        const empty = document.createElement("p"); empty.className = "muted"; empty.textContent = "暂时没有可下载的文件，请稍后刷新页面重试。";
+        box.appendChild(empty);
+        return;
       }
+      const isClash = key === "free_clash";
       for (const f of files) {
-        const li = document.createElement("li");
-        const left = document.createElement("div");
-        // 直接指向站点上的明文文件（free/<name>），点击或右键另存都可
-        const nm = document.createElement("a"); nm.href = f.url || ("free/" + f.name); nm.textContent = f.name; nm.setAttribute("download", f.name);
-        const meta = document.createElement("span"); meta.className = "muted"; meta.textContent = " " + fmtBytes(f.size);
-        left.appendChild(nm); left.appendChild(meta);
-        const right = document.createElement("span"); right.className = "muted"; right.textContent = "下载";
-        li.appendChild(left); li.appendChild(right); fl.appendChild(li);
+        const card = document.createElement("div"); card.className = "card";
+        const h3 = document.createElement("h3"); h3.textContent = f.name;
+        const p = document.createElement("p");
+        p.textContent = (isClash ? "Clash / mihomo 配置" : "v2rayN 节点订阅") + " · " + fmtBytes(f.size);
+        const btn = document.createElement("button"); btn.className = "dl"; btn.type = "button";
+        btn.textContent = "下载 " + f.name;
+        btn.disabled = !f.data;
+        btn.onclick = () => {
+          try {
+            if (!f.data) throw new Error("文件内容为空");
+            saveBlob(f.name, b64ToText(f.data), isClash ? "text/yaml;charset=utf-8" : "text/plain;charset=utf-8");
+          } catch (err) {
+            alert("下载失败：" + (err && err.message ? err.message : err));
+          }
+        };
+        card.appendChild(h3); card.appendChild(p); card.appendChild(btn);
+        box.appendChild(card);
       }
-      if (metaEl) metaEl.textContent = `第三方免费节点 · 更新时间：${state.bundle.free_crawled_at || "尚未更新"} · 失效后请回来重新下载`;
     }
   }
 
