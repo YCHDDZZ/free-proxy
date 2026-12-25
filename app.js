@@ -100,6 +100,14 @@
   function renderCategory(key, cat) {
     $("t-" + key).textContent = cat.title;
     $("n-" + key).textContent = cat.note;
+    if (key === "tunnel") {
+      const fb = document.getElementById("free-crawled-at");
+      if (fb) fb.textContent = state.bundle.free_crawled_at || "-";
+    }
+    if (key === "free") {
+      const fb = document.getElementById("free-crawled-at");
+      if (fb) fb.textContent = state.bundle.free_crawled_at || "-";
+    }
     const box = $("c-" + key);
     box.innerHTML = "";
     if (cat.clash_yaml !== undefined || cat.v2ray_txt !== undefined) {
@@ -138,6 +146,8 @@
     $("app").classList.remove("hidden");
     $("admin").classList.add("hidden");
     $("updated-at").textContent = "生成于 " + (bundle.generated_at || "");
+    const notice = document.getElementById("site-notice");
+    if (notice) notice.textContent = bundle.notice || "";
     for (const k of ["tunnel", "ipv6", "free"]) renderCategory(k, bundle.categories[k]);
   }
 

@@ -12,7 +12,7 @@ if (location.protocol === "http:" && location.hostname !== "localhost" && locati
 </script>
 <meta name="theme-color" content="#f7a8c4">
 <link rel="icon" type="image/png" href="favicon.png">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <!-- 登录层 -->
@@ -48,9 +48,31 @@ if (location.protocol === "http:" && location.hostname !== "localhost" && locati
       <button class="tab" data-cat="free" type="button">全球免费节点</button>
     </nav>
 
-    <section id="cat-tunnel" class="panel"><h2 id="t-tunnel"></h2><p id="n-tunnel" class="note"></p><div class="cards" id="c-tunnel"></div></section>
-    <section id="cat-ipv6" class="panel hidden"><h2 id="t-ipv6"></h2><p id="n-ipv6" class="note"></p><div class="cards" id="c-ipv6"></div></section>
-    <section id="cat-free" class="panel hidden"><h2 id="t-free"></h2><p id="n-free" class="note"></p><div id="free-meta" class="muted"></div><ul id="free-list" class="files"></ul></section>
+    <div class="notice" id="site-notice"></div>
+
+    <section id="cat-tunnel" class="panel">
+      <h2 id="t-tunnel"></h2><p id="n-tunnel" class="note"></p>
+      <div class="tips">
+        <div class="tip"><b>网络要求</b>客户端只需要 IPv4 网络即可（不需要本机有 IPv6）。经 Cloudflare Quick Tunnel 转发，对国内只支持 IPv4 的电脑同样可用。</div>
+        <div class="tip"><b>有效期</b>临时隧道地址是随机 trycloudflare.com 域名，一般数小时到 1–2 天内可能被回收或更换；不保证长期稳定。地址变化时页面会自动使用最新配置，如节点连不上请刷新本页重新下载。</div>
+      </div>
+      <div class="cards" id="c-tunnel"></div>
+    </section>
+    <section id="cat-ipv6" class="panel hidden">
+      <h2 id="t-ipv6"></h2><p id="n-ipv6" class="note"></p>
+      <div class="tips">
+        <div class="tip"><b>网络要求</b>需要客户端支持 IPv6 出站（国内手机流量/宽带有 IPv6 时可用）；纯 IPv4 网络请改用“临时隧道”分类。</div>
+        <div class="tip"><b>稳定性</b>地址固定不变，无需域名和证书，是本站最稳定的类型。</div>
+      </div>
+      <div class="cards" id="c-ipv6"></div>
+    </section>
+    <section id="cat-free" class="panel hidden">
+      <h2 id="t-free"></h2><p id="n-free" class="note"></p>
+      <div class="tips">
+        <div class="tip warn"><b>容易失效</b>第三方免费节点不是本站维护，随时可能失效（快则几小时、慢则一两天）。服务器每天 00:00 直接覆盖更新为最新一批；如使用时大量节点失效，请记得回到本页，下载最新的配置文件。</div>
+      </div>
+      <div id="free-meta" class="muted"></div><ul id="free-list" class="files"></ul>
+    </section>
   </main>
   <footer class="foot">千早爱音的代理站 · 简约樱粉</footer>
 </section>
