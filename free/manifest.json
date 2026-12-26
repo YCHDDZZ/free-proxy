@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-26 00:00:03",
+  "updated_at": "2026-12-27 00:00:04",
   "items": [
     {
       "name": "cg0.txt",
@@ -8,17 +8,17 @@
     },
     {
       "name": "cg1.txt",
-      "size": 112136,
+      "size": 79020,
       "url": "free/cg1.txt"
     },
     {
       "name": "cg2.txt",
-      "size": 1173472,
+      "size": 914916,
       "url": "free/cg2.txt"
     },
     {
       "name": "cg3.txt",
-      "size": 6540,
+      "size": 6908,
       "url": "free/cg3.txt"
     },
     {
@@ -28,22 +28,22 @@
     },
     {
       "name": "sc0.yaml",
-      "size": 175801,
+      "size": 199841,
       "url": "free/sc0.yaml"
     },
     {
       "name": "sc1.yaml",
-      "size": 157265,
+      "size": 108264,
       "url": "free/sc1.yaml"
     },
     {
       "name": "sc2.yaml",
-      "size": 2452313,
+      "size": 1943921,
       "url": "free/sc2.yaml"
     },
     {
       "name": "sc3.yaml",
-      "size": 8516,
+      "size": 12137,
       "url": "free/sc3.yaml"
     },
     {
